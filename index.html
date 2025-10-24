@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>아우라 뽑기 시뮬레이터 (Ultimate Aura Gacha)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap');
+        
+        /* 전체 스타일 */
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            margin: 0; padding: 0 0 100px 0; /* 아래쪽에 고정된 요소만큼 여백 추가 */
+            display: flex; flex-direction: column;
+            align-items: center;
+            background-color: #1c1c1c;
+            color: #f0f0f0;
+            min-height: 100vh;
+            position: relative; 
+        }
+
+        /* 배경 (생략) */
+        #gameBackground {
+            position: fixed; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: linear-gradient(to bottom, #7CFC00, #3CB371); 
+            filter: brightness(0.9);
+            z-index: -1;
+        }
+
+        h1 { color: #556B2F; text-shadow: 2px 2px #fff; margin-top: 10px; }
+        
+        /* 상태 창 및 메뉴바 (생략) */
+        #status, #menuBar {
+            background: rgba(0, 0, 0, 0.7); padding: 10px; border-radius: 8px;
+            width: 90%; max-width: 600px; text-align: center;
+            margin-bottom: 10px;
+        }
+        #status span { font-weight: bold; color: #ADFF2F; } 
+
+        /* 뽑기 버튼 (생략) */
+        #gachaButton {
+            font-size: 24px; padding: 20px 40px; margin: 15px 0;
+            cursor: pointer; background-color: #2F4F4F;
+            color: white; border: none; border-radius: 10px;
+            box-shadow: 0 5px #1E3131; transition: all 0.1s;
+        }
+        #gachaButton:active { box-shadow: 0 2px #1E3131; transform: translateY(3px); }
+
+        /* 획득 아우라 결과 (크게) */
+        #lastAuraResult {
+            font-size: 2.5em; 
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 0 5px rgba(0, 0, 0, 0.8), 0 0 10px #FF4500;
+            margin: 15px 0 5px 0; 
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 10px;
+            width: 90%;
+            max-width: 600px;
+            text-align: center;
+            z-index: 100; 
+        }
+
+        /* 장착 아우라 표시 (화면 아래 전체를 채우도록 수정) */
+        #equippedAuraDisplay {
+            position: fixed; /* 화면에 고정 */
+            bottom: 0; /* 화면 하단에 위치 */
+            left: 0;
+            width: 100%; /* 화면 폭 전체 */
+            
+            font-size: 3.5em; /* 매우 크게 */
+            font-weight: 900; 
+            color: #ADFF2F;
+            text-shadow: 0 0 8px rgba(0, 0, 0, 1), 0 0 15px #3CB371; 
+            padding: 15px 10px; /* 패딩 증가 */
+            background: rgba(0, 0, 0, 0.9); /* 배경 어둡게 */
+            text-align: center;
+            z-index: 950; /* 위에 표시되도록 Z-index 높임 */
+            border-top: 4px solid #ADFF2F; /* 테두리 추가 */
+        }
+        #equippedAuraDisplay span {
+             display: block; /* 줄바꿈 */
+        }
+
+        /* 중앙 플래시 결과 (생략) */
+        #flashAuraResult {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.5); 
+            z-index: 5000;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        #flashAuraText {
+            font-size: 3em; 
+            font-weight: 900;
+            text-shadow: 0 0 15px #fff, 0 0 30px;
+            opacity: 0;
+            animation: fadeInOut 1s ease-out forwards;
+        }
+
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: scale(0.9); }
+            50% { opacity: 1; transform: scale(1.05); animation-timing-function: cubic-bezier(0.68, -0.55, 0.27, 1.55); } 
+            100% { opacity: 0; transform: scale(1.0); }
+        }
+        /* ------------------------------------- */
+
+        /* 모달 공통 스타일 (생략) */
+        .modal { display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0, 0, 0, 0.8); }
+        .modal-content { background-color: #2c2c2c; margin: 10% auto; padding: 20px; border: 5px solid #8e44ad; width: 80%; max-width: 500px; border-radius: 10px; position: relative; }
+        .close-btn { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        
+        .shop-item, .inventory-item, .crafting-slot { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #444; }
+        .inventory-item { flex-direction: column; align-items: flex-start; }
+        .inventory-item .details { display: flex; justify-content: space-between; width: 100%; margin-top: 5px; }
+
+        .shop-item button, .craft-button { background-color: #3CB371; padding: 8px 15px; border: none; border-radius: 5px; color: white; cursor: pointer; }
+        .craft-button[disabled] { background-color: #555; cursor: not-allowed; }
+        .Rarity_Aura { font-weight: bold; }
+        .shop-item span.cost { color: #FFD700; font-weight: bold; } 
+    </style>
+</head>
+<body>
+    <div id="gameBackground"></div>
+    
+    <h1>아우라 뽑기 시뮬레이터</h1>
+    
+    <div id="status">
+        총 뽑기 횟수: <span id="drawCount">0</span>회 | 
+        기본 행운: <span id="baseLuck">1</span> | 
+        총 행운 배율: <span id="totalLuck">1.0</span>
+    </div>
+    
+    <div id="menuBar">
+        <button onclick="openModal('shopModal')">상점 (포션 구매)</button>
+        <button onclick="openModal('inventoryModal')">아우라 저장소</button>
+        <button onclick="openModal('craftingModal')">건틀렛 제작소</button>
+    </div>
+
+    <button id="gachaButton" onclick="startDraw()">
+        ✨ 무료 뽑기 ✨
+    </button>
+    
+    <p id="lastAuraResult">✨ 뽑기를 시작해 주세요! ✨</p>
+    
+    <div id="equippedAuraDisplay">현재 장착된 아우라: 없음 (행운 +0)</div>
+    
+    <div id="auraEffectContainer"></div>
+
+    <div id="flashAuraResult">
+        <div id="flashAuraText"></div>
+    </div>
+
+    <div id="shopModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('shopModal')">&times;</span>
+            <h2>상점 (포션 구매)</h2>
+            <p>현재 뽑기 횟수 (화폐): <span id="currentDrawCount" style="color:#ADFF2F;">0</span>회</p>
+            <div id="shopItems"></div>
+        </div>
+    </div>
+    
+    <div id="inventoryModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('inventoryModal')">&times;</span>
+            <h2>아우라 저장소</h2>
+            <div id="inventoryList"></div>
+        </div>
+    </div>
+    
+    <div id="craftingModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('craftingModal')">&times;</span>
+            <h2>건틀렛 제작소</h2>
+            <p style="color:#ADFF2F;">**획득한 재료 아우라는 자동으로 투입됩니다!**</p>
+            <div id="craftingSlots"></div>
+        </div>
+    </div>
+
+    <div id="buffModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('buffModal')">&times;</span>
+            <h2 id="buffModalTitle"></h2>
+            <p id="buffModalDesc"></p>
+        </div>
+    </div>
+
+    <div id="buffContainer"></div>
+    
+    <div id="cutsceneDisplay">
+        <div id="cutsceneText"></div>
+    </div>
+
+    <script>
+        // --- 데이터 및 상태 관리 ---
+        let totalDraws = 0; // 뽑기 횟수 = 화폐
+        let baseLuck = 1;
+        
+        const BUFF_ICONS = { speed: '⏱️', luck: '🍀', luck_50000: '🌟', luck_300000: '👑' };
+        const activeBuffs = []; 
+        let isDrawing = false;
+        let drawIntervalId = null;
+        let currentDrawSpeed = 0;
+
+        // 아우라 데이터 (luckBonus 포함)
+        const AURA_DATA = [
+            { name: "😀 일반 아우라", chance: 1/2, isEquipped: false, luckBonus: 0, count: 0 },
+            { name: "😅 흔한 아우라", chance: 1/10, isEquipped: false, luckBonus: 1, count: 0 },
+            { name: "🫠 희귀 아우라", chance: 1/30, isEquipped: false, luckBonus: 5, count: 0 },
+            { name: "😇 에픽 아우라", chance: 1/50, isEquipped: false, luckBonus: 10, count: 0 },
+            { name: "😍 스페셜 아우라", chance: 1/150, isEquipped: false, luckBonus: 20, count: 0 },
+            { name: "🫡 유니크 아우라", chance: 1/730, isEquipped: false, luckBonus: 50, count: 0 },
+            { name: "🤐 레어 유니크", chance: 1/1000, isEquipped: false, luckBonus: 75, count: 0 },
+            { name: "🤫 레전드 유니크", chance: 1/4350, isEquipped: false, luckBonus: 100, count: 0 },
+            { name: "😶‍🌫️ 초월 아우라", chance: 1/13000, isEquipped: false, luckBonus: 200, count: 0 },
+            { name: "🥶 절대 아우라", chance: 1/55555, isEquipped: false, luckBonus: 500, count: 0 },
+            { name: "🤓 신화 아우라", chance: 1/96000, isEquipped: false, luckBonus: 1000, count: 0 },
+            { name: "🤬 파멸 아우라", chance: 1/510000, isEquipped: false, luckBonus: 2000, count: 0 },
+            { name: "👽 혼돈 아우라", chance: 1/1200000, isEquipped: false, luckBonus: 3000, count: 0 },
+            { name: "😭 지옥 아우라", chance: 1/5770000, isEquipped: false, luckBonus: 4000, count: 0 },
+            { name: "🤯 우주 아우라", chance: 1/10000000, isEquipped: false, luckBonus: 5000, count: 0 },
+            { name: "😷 역병 아우라", chance: 1/27000000, isEquipped: false, luckBonus: 7500, count: 0 },
+            { name: "😮‍💨 무한 아우라", chance: 1/86000000, isEquipped: false, luckBonus: 10000, count: 0 },
+            { name: "😈 멸망 아우라", chance: 1/100000000, isEquipped: false, luckBonus: 15000, count: 0 },
+            { name: "🤒 불멸 아우라", chance: 1/360000000, isEquipped: false, luckBonus: 25000, count: 0 },
+            { name: "👾 창조 아우라", chance: 1/1000000000, isEquipped: false, luckBonus: 50000, count: 0 }
+        ];
+
+        // 상점 데이터 및 건틀렛 데이터 (생략)
+        const SHOP_ITEMS = [
+            { name: "스피드 포션 (1시간)", cost: 1000, type: 'speed', duration: 3600000, value: 0.5, desc: "0.5초마다 1회 자동 뽑기 (1시간)" },
+            { name: "행운 포션 (1시간)", cost: 1000, type: 'luck', duration: 3600000, value: 250, desc: "기본 행운 +250 증가 (1시간)" },
+            { name: "행운 포션 (5만)", cost: 10000, type: 'luck_50000', duration: 1, value: 50000, desc: "뽑기 1회 동안 행운 +50,000 증가 (1회용)" },
+            { name: "행운 포션 (30만)", cost: 50000, type: 'luck_300000', duration: 1, value: 300000, desc: "뽑기 1회 동안 행운 +300,000 증가 (1회용)" }
+        ];
+
+        const GAUNTLET_DATA = [
+            { name: "일반 건틀렛", luckBonus: 450, craftedCount: 0, requirements: [{ name: "😀 일반 아우라", required: 20 }, { name: "😅 흔한 아우라", required: 30 }], currentMaterials: {} },
+            { name: "고급 건틀렛", luckBonus: 700, craftedCount: 0, requirements: [{ name: "😍 스페셜 아우라", required: 5 }, { name: "😀 일반 아우라", required: 30 }], currentMaterials: {} },
+            { name: "초월 건틀렛", luckBonus: 1100, craftedCount: 0, requirements: [{ name: "😍 스페셜 아우라", required: 100 }], currentMaterials: {} },
+        ];
+        
+        // --- DOM 요소 연결 (생략) ---
+        const drawCountElement = document.getElementById('drawCount');
+        const baseLuckElement = document.getElementById('baseLuck');
+        const totalLuckElement = document.getElementById('totalLuck');
+        const lastAuraResultElement = document.getElementById('lastAuraResult');
+        const equippedAuraDisplayElement = document.getElementById('equippedAuraDisplay'); 
+        const auraEffectContainer = document.getElementById('auraEffectContainer');
+        const flashAuraResult = document.getElementById('flashAuraResult');
+        const flashAuraText = document.getElementById('flashAuraText');
+        const buffContainer = document.getElementById('buffContainer');
+        const shopItemsContainer = document.getElementById('shopItems');
+        const inventoryListContainer = document.getElementById('inventoryList');
+        const craftingSlotsContainer = document.getElementById('craftingSlots');
+        const currentDrawCountElement = document.getElementById('currentDrawCount'); 
+
+
+        // --- 핵심 함수 ---
+
+        function calculateLuck() {
+            let luckMultiplier = 1.0;
+            let currentBaseLuck = baseLuck;
+            let gauntletLuck = 0; 
+            let equippedLuck = 0;
+
+            // **30회마다 딱 한 번 행운 2배 적용 로직 (요청 반영)**
+            if (totalDraws > 0 && totalDraws % 30 === 0) {
+                // 30, 60, 90... 번째 뽑기에서만 행운 2배
+                luckMultiplier *= 2; 
+            }
+            // 31, 61, 91... 번째 뽑기에서는 다시 행운 1배로 돌아갑니다.
+
+            activeBuffs.forEach(buff => {
+                if (buff.type.startsWith('luck')) { 
+                    currentBaseLuck += buff.value; 
+                }
+            });
+            
+            GAUNTLET_DATA.forEach(g => {
+                gauntletLuck += g.luckBonus * g.craftedCount;
+            });
+            
+            const equippedAura = AURA_DATA.find(a => a.isEquipped);
+            if (equippedAura) { equippedLuck = equippedAura.luckBonus; }
+
+            currentBaseLuck += (gauntletLuck + equippedLuck);
+
+            baseLuckElement.textContent = currentBaseLuck;
+            totalLuckElement.textContent = luckMultiplier.toFixed(2);
+            return { luckMultiplier, currentBaseLuck, gauntletLuck, equippedLuck };
+        }
+
+        async function startDraw() {
+            if (isDrawing) return;
+
+            isDrawing = true;
+            totalDraws++; // 뽑기 횟수(화폐) 증가
+
+            const { luckMultiplier, currentBaseLuck } = calculateLuck();
+            let finalLuck = currentBaseLuck * luckMultiplier;
+            let appliedOneTimeLuck = 0;
+            
+            // 1회용 버프 적용 및 제거
+            const oneTimeLuckBuffs = activeBuffs.filter(b => b.duration === 1);
+            oneTimeLuckBuffs.forEach(buff => {
+                finalLuck += buff.value;
+                appliedOneTimeLuck += buff.value;
+            });
+            // 1회용 버프는 소모 (duration이 1이 아닌 영구/시간제 버프만 남김)
+            activeBuffs.splice(0, activeBuffs.length, ...activeBuffs.filter(b => b.duration !== 1));
+            
+            
+            // 2. 아우라 뽑기 로직 (생략)
+            const randomValue = Math.random(); 
+            let cumulativeProbability = 0;
+            let drawnAura = null;
+            
+            const adjustedAuraData = AURA_DATA.map(aura => {
+                const adjustedChance = aura.chance * finalLuck;
+                return { ...aura, chance: adjustedChance };
+            });
+
+            const totalAdjustedChance = adjustedAuraData.reduce((sum, aura) => sum + aura.chance, 0);
+            
+            for (const aura of adjustedAuraData) {
+                const normalizedProbability = aura.chance / totalAdjustedChance;
+                cumulativeProbability += normalizedProbability;
+                if (randomValue < cumulativeProbability) {
+                    drawnAura = aura;
+                    break;
+                }
+            }
+            if (!drawnAura) { drawnAura = adjustedAuraData[0]; } 
+
+            // 3. 자동 제작 재료 투입 (생략)
+            checkAutoCrafting(drawnAura.name);
+
+            // 4. 컷신 실행 및 결과 표시 (생략)
+            if (await checkAndPlayCutscene(drawnAura)) {
+                setTimeout(() => {
+                    displayResult(drawnAura, appliedOneTimeLuck);
+                    updateInventory(drawnAura.name);
+                    isDrawing = false;
+                }, 3500); 
+            } else {
+                displayResult(drawnAura, appliedOneTimeLuck);
+                updateInventory(drawnAura.name);
+                isDrawing = false;
+            }
+
+            drawCountElement.textContent = totalDraws;
+            updateDisplay();
+        }
+
+        function showFlashResult(auraName) {
+            flashAuraText.textContent = auraName;
+            flashAuraText.style.color = getAuraColor(auraName);
+            flashAuraText.style.textShadow = `0 0 15px #fff, 0 0 30px ${getAuraColor(auraName)}`;
+            
+            flashAuraResult.style.display = 'flex';
+            
+            flashAuraText.style.animation = 'none';
+            void flashAuraText.offsetWidth; 
+            flashAuraText.style.animation = 'fadeInOut 1s ease-out forwards';
+            
+            setTimeout(() => {
+                flashAuraResult.style.display = 'none';
+            }, 1000);
+        }
+
+        function updateEquippedAuraDisplay() {
+            const equippedAura = AURA_DATA.find(a => a.isEquipped);
+            if (equippedAura) {
+                equippedAuraDisplayElement.innerHTML = `
+                    <strong style="font-size: 0.5em; color: #ccc;">현재 장착된 아우라:</strong> 
+                    <span style="color:${getAuraColor(equippedAura.name)}; display: block;">${equippedAura.name}</span> 
+                    <span style="font-size: 0.5em;">(행운 +${equippedAura.luckBonus})</span>
+                `;
+            } else {
+                equippedAuraDisplayElement.innerHTML = `현재 장착된 아우라: 없음 (행운 +0)`;
+            }
+        }
+        
+
+        function displayResult(aura, appliedLuck) {
+            const currentLuck = calculateLuck();
+            const finalTotalLuck = Math.floor(currentLuck.currentBaseLuck * currentLuck.luckMultiplier + appliedLuck);
+
+            // 1. 뽑기 결과 중앙 표시 업데이트
+            lastAuraResultElement.innerHTML = `<span style="font-size: 1.5em;">획득:</span> <span style="color:${getAuraColor(aura.name)};">${aura.name}</span>! (총 행운 ${finalTotalLuck})`;
+            lastAuraResultElement.style.color = getAuraColor(aura.name);
+            lastAuraResultElement.style.textShadow = `0 0 10px ${getAuraColor(aura.name)}, 0 0 20px rgba(0,0,0,0.8)`;
+            
+            // 2. 중앙 플래시 결과 표시
+            showFlashResult(aura.name);
+            
+            // 3. 장착 아우라 표시 업데이트
+            updateEquippedAuraDisplay();
+
+            // 4. 반투명 텍스트 이펙트 생성 (생략)
+            const effectText = document.createElement('div');
+            effectText.className = 'aura-effect-text';
+            effectText.textContent = `${aura.name} 획득! 행운 보너스 +${aura.luckBonus}`;
+            effectText.style.color = getAuraColor(aura.name);
+            effectText.style.top = `${lastAuraResultElement.offsetTop + lastAuraResultElement.offsetHeight - 10}px`;
+            
+            const randomOffset = (Math.random() - 0.5) * 100;
+            effectText.style.transform = `translate(calc(-50% + ${randomOffset}px), 0)`;
+
+            auraEffectContainer.appendChild(effectText);
+            
+            setTimeout(() => {
+                effectText.remove();
+            }, 1500); 
+        }
+
+        // 컷신 로직 (생략)
+        async function checkAndPlayCutscene(aura) {
+            // ... (컷신 로직 생략)
+            return false;
+        }
+
+
+        // --- 인벤토리/버프/상점/건틀렛 관리 (생략) ---
+        function updateInventory(auraName) {
+            let aura = AURA_DATA.find(a => a.name === auraName);
+            if (!aura.count) aura.count = 0; 
+            aura.count++;
+            renderInventory();
+        }
+        
+        function renderInventory() {
+            inventoryListContainer.innerHTML = '';
+            
+            AURA_DATA.filter(a => a.count > 0).forEach(aura => {
+                const item = document.createElement('div');
+                item.className = 'inventory-item';
+                
+                item.innerHTML = `
+                    <span class="Rarity_Aura" style="color:${getAuraColor(aura.name)};">${aura.name} (${aura.count}개)</span>
+                    <div class="details">
+                        <span>행운 보너스: +${aura.luckBonus}</span>
+                        <button onclick="equipAura('${aura.name}')" ${aura.isEquipped ? 'disabled' : ''}>
+                            ${aura.isEquipped ? '장착됨' : '장착'}
+                        </button>
+                    </div>
+                `;
+                inventoryListContainer.appendChild(item);
+            });
+        }
+        
+        function equipAura(name) {
+            AURA_DATA.forEach(a => a.isEquipped = false);
+            const aura = AURA_DATA.find(a => a.name === name);
+            aura.isEquipped = true;
+            
+            renderInventory();
+            updateEquippedAuraDisplay(); 
+            updateDisplay();
+        }
+
+        function renderShop() {
+            currentDrawCountElement.textContent = totalDraws; 
+            shopItemsContainer.innerHTML = '';
+            
+            SHOP_ITEMS.forEach((item, index) => {
+                const shopItemDiv = document.createElement('div');
+                shopItemDiv.className = 'shop-item';
+                
+                shopItemDiv.innerHTML = `
+                    <div>
+                        <strong>${item.name}</strong><br>
+                        <small style="color: #ccc;">${item.desc}</small>
+                    </div>
+                    <span class="cost">${item.cost}회</span>
+                    <button onclick="buyItem(${index})">구매</button>
+                `;
+                shopItemsContainer.appendChild(shopItemDiv);
+            });
+        }
+        
+        function buyItem(itemIndex) {
+            const item = SHOP_ITEMS[itemIndex];
+            
+            if (totalDraws < item.cost) {
+                alert(`뽑기 횟수(화폐)가 부족합니다! (현재: ${totalDraws}회, 필요: ${item.cost}회)`);
+                return;
+            }
+            
+            totalDraws -= item.cost;
+            drawCountElement.textContent = totalDraws;
+
+            const now = Date.now();
+            let endTime = now + item.duration;
+            
+            if (item.duration === 1) { 
+                endTime = now + 1; 
+            }
+            
+            activeBuffs.push({
+                type: item.type,
+                value: item.value,
+                desc: item.desc,
+                endTime: endTime,
+                duration: item.duration 
+            });
+            
+            alert(`${item.name}을(를) 구매했습니다!`);
+            
+            renderShop(); 
+            updateBuffs(); 
+        }
+
+        function updateBuffs() { 
+            const now = Date.now();
+            baseLuck = 1;
+            
+            const permanentBuffs = activeBuffs.filter(buff => buff.duration !== 1 && buff.endTime > now);
+            const oneTimeBuffs = activeBuffs.filter(buff => buff.duration === 1);
+
+            activeBuffs.splice(0, activeBuffs.length, ...permanentBuffs, ...oneTimeBuffs);
+
+            activeBuffs.forEach(buff => {
+                if (buff.type.startsWith('luck')) { baseLuck += buff.value; }
+            });
+            
+            buffContainer.innerHTML = '';
+            permanentBuffs.forEach(buff => {
+                const icon = document.createElement('div');
+                icon.className = 'buff-icon';
+                icon.textContent = BUFF_ICONS[buff.type];
+                icon.title = buff.desc;
+                buffContainer.appendChild(icon);
+            });
+            
+            const speedBuff = activeBuffs.find(b => b.type === 'speed' && b.endTime > now);
+            if (speedBuff) {
+                if (currentDrawSpeed !== speedBuff.value) {
+                    clearInterval(drawIntervalId);
+                    drawIntervalId = setInterval(startDraw, speedBuff.value * 1000);
+                    currentDrawSpeed = speedBuff.value;
+                }
+            } else if (drawIntervalId) {
+                clearInterval(drawIntervalId);
+                drawIntervalId = null;
+                currentDrawSpeed = 0;
+            }
+            
+            calculateLuck();
+        }
+        function checkAutoCrafting(drawnAuraName) { 
+            GAUNTLET_DATA.forEach(gauntlet => {
+                gauntlet.requirements.forEach(req => {
+                    if (req.name === drawnAuraName) {
+                        if (!gauntlet.currentMaterials[req.name]) { gauntlet.currentMaterials[req.name] = 0; }
+                        
+                        if (gauntlet.currentMaterials[req.name] < req.required) {
+                            gauntlet.currentMaterials[req.name]++;
+                            const auraInInv = AURA_DATA.find(a => a.name === drawnAuraName);
+                            if (auraInInv.count > 0) { auraInInv.count--; }
+                            renderCraftingSlots();
+                            renderInventory();
+                            return;
+                        }
+                    }
+                });
+            });
+        }
+        function renderCraftingSlots() { /* ... */ }
+        function craftGauntlet(gauntletIndex) { /* ... */ }
+        function getAuraColor(name) {
+            const chance = AURA_DATA.find(a => a.name === name).chance;
+            if (chance <= 1/100000000) return '#FF4500'; 
+            if (chance <= 1/1000000) return '#FFD700';
+            if (chance <= 1/10000) return '#9932CC';
+            return '#000000';
+        }
+        function openModal(id) { document.getElementById(id).style.display = 'block'; renderShop(); } 
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        function updateDisplay() { calculateLuck(); } 
+
+        
+        // --- 초기화 및 메인 루프 ---
+        
+        setInterval(updateBuffs, 1000); 
+
+        // 초기화
+        renderShop();
+        renderCraftingSlots();
+        renderInventory(); 
+        updateEquippedAuraDisplay(); 
+        updateBuffs();
+        updateDisplay();
+    </script>
+</body>
+</html>
